@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from backend.analysis_examples import PORTAL_DATASET, PORTAL_DIR, load_example, summary, object_response
+from backend.learning_assessment import register_learning_routes
 
 ROOT = Path(__file__).resolve().parents[1]
 GIS_FILE = ROOT / "data/derived/yeouido_display_20260809.geojson"
@@ -53,6 +54,9 @@ CREATE TABLE IF NOT EXISTS repair_candidate(id TEXT PRIMARY KEY, representation_
 CREATE TABLE IF NOT EXISTS candidate_event(id TEXT PRIMARY KEY, candidate_id TEXT NOT NULL REFERENCES repair_candidate(id), sequence INTEGER NOT NULL, event_type TEXT NOT NULL, snapshot TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(candidate_id,sequence));
 CREATE TABLE IF NOT EXISTS request_record(operation TEXT NOT NULL, client_request_id TEXT NOT NULL, payload_hash TEXT NOT NULL, response_snapshot TEXT NOT NULL, PRIMARY KEY(operation,client_request_id));
 CREATE TABLE IF NOT EXISTS analysis_example_version(id TEXT PRIMARY KEY, dataset_version_id TEXT NOT NULL REFERENCES dataset_version(id), content_sha256 TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS learning_assessment_run(id TEXT PRIMARY KEY, dataset_version_id TEXT NOT NULL REFERENCES dataset_version(id), created_at TEXT NOT NULL, snapshot TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS learning_assessment_result(id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES learning_assessment_run(id), representation_id TEXT NOT NULL REFERENCES representation(id), snapshot TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS candidate_basis(candidate_id TEXT PRIMARY KEY REFERENCES repair_candidate(id), result_id TEXT NOT NULL REFERENCES learning_assessment_result(id));
 CREATE INDEX IF NOT EXISTS idx_candidate_rep ON repair_candidate(representation_id,status);
 """
 
@@ -148,7 +152,7 @@ def create_app(db_path=None):
         seed()
         yield
 
-    app = FastAPI(title="여의도 BIM 연구실", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="여의도 BIM 연구실", version="0.3.0", lifespan=lifespan)
 
     @app.middleware("http")
     async def test_access(request: Request, call_next):
@@ -185,7 +189,7 @@ def create_app(db_path=None):
 
     @app.get("/api/v1/health")
     def health():
-        return {"status":"ok","application":"yeouido-bim-lab","version":"0.2.0","assessment_ready":False}
+        return {"status":"ok","application":"yeouido-bim-lab","version":"0.3.0","assessment_ready":False,"learning_assessment_ready":True}
 
     @app.get("/api/v1/config")
     def config():
@@ -283,7 +287,12 @@ def create_app(db_path=None):
         row = c.execute("SELECT * FROM repair_candidate WHERE id=?",(id_,)).fetchone()
         if not row: fail(404,"resource_not_found","보수 후보를 찾을 수 없습니다.")
         r=rep(c,row["representation_id"])
-        return dict(row)|{"label":r["label"],"context_id":r["context_id"],"class":r["class"],"source_id":r["source_id"],"dataset_version_id":r["dataset_version_id"],"basis_result_id":None}
+        basis_row=c.execute('SELECT lr.id,lr.run_id,lr.snapshot,run.snapshot AS run_snapshot FROM candidate_basis cb JOIN learning_assessment_result lr ON cb.result_id=lr.id JOIN learning_assessment_run run ON run.id=lr.run_id WHERE cb.candidate_id=?',(id_,)).fetchone()
+        basis=None
+        if basis_row:
+            value,run=json.loads(basis_row['snapshot']),json.loads(basis_row['run_snapshot'])
+            basis={'result_id':basis_row['id'],'run_id':basis_row['run_id'],'name':run['name'],'input_kind':'educational_assumption','expected_cost_krw':value['expected_cost_krw'],'loss_ratio':value['loss_ratio'],'parameters':run['parameters']}
+        return dict(row)|{"label":r["label"],"context_id":r["context_id"],"class":r["class"],"source_id":r["source_id"],"dataset_version_id":r["dataset_version_id"],"basis_result_id":basis['result_id'] if basis else None,'basis':basis}
 
     def replay(c, operation, body):
         key=str(body.client_request_id)
@@ -304,9 +313,15 @@ def create_app(db_path=None):
             result,key,digest=replay(c,"create-candidate",body)
             if result: return result
             rep(c,body.representation_id)
-            if body.basis_result_id is not None: fail(409,"input_not_ready","검증된 평가 결과가 아직 없습니다. 수동 후보로 저장하세요.")
+            if body.basis_result_id is not None:
+                basis=c.execute('SELECT representation_id,snapshot FROM learning_assessment_result WHERE id=?',(body.basis_result_id,)).fetchone()
+                if not basis: fail(409,'input_not_ready','선정 근거로 사용할 저장 결과가 없습니다.')
+                if basis['representation_id'] != body.representation_id: fail(409,'basis_mismatch','다른 객체의 계산 결과를 연결할 수 없습니다.')
+                if json.loads(basis['snapshot'])['status']!='calculated': fail(409,'input_not_ready','미평가 객체는 계산 근거로 사용할 수 없습니다.')
             id_,stamp=str(uuid4()),now()
             c.execute("INSERT INTO repair_candidate VALUES(?,?,?,?,?,?,?)",(id_,body.representation_id,"candidate",body.memo,1,stamp,stamp))
+            if body.basis_result_id is not None:
+                c.execute('INSERT INTO candidate_basis VALUES(?,?)',(id_,body.basis_result_id))
             result=candidate(c,id_)
             c.execute("INSERT INTO candidate_event VALUES(?,?,?,?,?,?)",(str(uuid4()),id_,1,"created",dump(result),stamp))
             receipt(c,"create-candidate",key,digest,result)
@@ -343,6 +358,8 @@ def create_app(db_path=None):
             c.execute("INSERT INTO candidate_event VALUES(?,?,?,?,?,?)",(str(uuid4()),id_,result["revision"],"updated",dump(result),stamp))
             receipt(c,op,key,digest,result)
             return result
+
+    register_learning_routes(app,db,rep,replay,receipt,fail,dump,now,example_checked)
 
     if (ROOT/"dist").exists():
         app.mount("/",StaticFiles(directory=ROOT/"dist",html=True),name="frontend")

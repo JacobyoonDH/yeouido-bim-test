@@ -13,6 +13,7 @@
 !backend/
 !backend/app.py
 !backend/analysis_examples.py
+!backend/learning_assessment.py
 !data/
 !data/derived/
 !data/derived/yeouido_display_20260809.geojson
