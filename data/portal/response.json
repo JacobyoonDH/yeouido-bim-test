@@ -1,0 +1,63 @@
+{
+  "id": "opensees-primer-3.3-final-node3-v1",
+  "name": "OpenSees 3.3 · 지진 해석 종료 응답",
+  "dataset_version_id": "opensees-portal-v1",
+  "model_sha256": "1fa87a326dd51ba4a8148711a7e286076f1baae2d5a287a1a1f80a0dc361e961",
+  "source_url": "https://opensees.berkeley.edu/OpenSees/manuals/ExamplesManual/HTML/866.htm",
+  "source_model_url": "https://opensees.berkeley.edu/OpenSees/manuals/ExamplesManual/HTML/862.htm",
+  "source_kind": "published_reference",
+  "earthquake_input": "ARL360 · 수평 일괄 지반가진",
+  "statistic": "final_state",
+  "time_label": "해석 종료 시점 · 최대 응답 아님",
+  "coordinate_system": "OpenSees 2D: X=수평, Y=수직, RZ=면외축 회전",
+  "warning": "공식 문서의 절점 3 최종 변위·회전만 연결했습니다. 전체 시간이력·최대 응답·손상평가 자료는 없습니다.",
+  "responses": [
+    {
+      "node_id": 3,
+      "metrics": [
+        {
+          "quantity": "displacement",
+          "direction": "X",
+          "value": -0.0464287,
+          "unit": "in"
+        },
+        {
+          "quantity": "displacement",
+          "direction": "Y",
+          "value": -0.0246641,
+          "unit": "in"
+        },
+        {
+          "quantity": "rotation",
+          "direction": "RZ",
+          "value": 0.000196066,
+          "unit": "rad"
+        }
+      ]
+    }
+  ],
+  "mappings": [
+    {
+      "source_id": "2zDaKa0i1Tzf1RfTJsZXBZ",
+      "analysis_element_id": 1,
+      "node_ids": [
+        1,
+        3
+      ],
+      "response_node_id": 3,
+      "location": "상단 절점 3",
+      "basis": "공식 요소 연결성과 일치하는 IFC 축선 재구성. 같은 절점의 응답을 인접 요소에서 참조함."
+    },
+    {
+      "source_id": "1yPtwMEpHR0AomruBYsUVe",
+      "analysis_element_id": 3,
+      "node_ids": [
+        3,
+        4
+      ],
+      "response_node_id": 3,
+      "location": "좌측 끝 절점 3",
+      "basis": "공식 요소 연결성과 일치하는 IFC 축선 재구성. 같은 절점의 응답을 인접 요소에서 참조함."
+    }
+  ]
+}

@@ -12,6 +12,7 @@
 !scripts/prepare-assets.mjs
 !backend/
 !backend/app.py
+!backend/analysis_examples.py
 !data/
 !data/derived/
 !data/derived/yeouido_display_20260809.geojson
@@ -21,3 +22,5 @@
 !data/samples/school_structure.frag
 !data/samples/fragment_manifest.json
 !data/samples/THATOPEN-LICENSE.md
+!data/portal/
+!data/portal/**

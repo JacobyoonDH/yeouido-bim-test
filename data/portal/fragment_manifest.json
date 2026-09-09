@@ -1,0 +1,8 @@
+{
+  "source_sha256": "1fa87a326dd51ba4a8148711a7e286076f1baae2d5a287a1a1f80a0dc361e961",
+  "fragment_sha256": "acc745529d26ee6792907767c78389b9f22de106d3f83c72f323f0d50506a061",
+  "bytes": 2688,
+  "conversion_seconds": 0.06730610000000002,
+  "tool": "@thatopen/fragments 3.4.7 + web-ifc 0.0.77",
+  "note": "Conversion completed, not structural validation."
+}

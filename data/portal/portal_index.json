@@ -1,0 +1,76 @@
+{
+  "schema": "IFC4",
+  "sha256": "1fa87a326dd51ba4a8148711a7e286076f1baae2d5a287a1a1f80a0dc361e961",
+  "length_unit_to_m": 1.0,
+  "source_url": "https://opensees.berkeley.edu/OpenSees/manuals/ExamplesManual/HTML/862.htm",
+  "license_note": "Locally authored educational display IFC based on published example dimensions; no solver input or physical building correspondence claimed.",
+  "counts": {
+    "IfcColumn": 2,
+    "IfcBeam": 1
+  },
+  "records": [
+    {
+      "source_id": "2zDaKa0i1Tzf1RfTJsZXBZ",
+      "express_id": 16,
+      "name": "기둥 1 · 절점 1→3",
+      "class": "IfcColumn",
+      "storey": "1층 골조",
+      "material": "교육용 RC 골조 / 보 탄성 요소",
+      "psets": {
+        "Learning_AnalysisMapping": {
+          "AnalysisElement": 1,
+          "StartNode": 1,
+          "EndNode": 3,
+          "SourceModel": "https://opensees.berkeley.edu/OpenSees/manuals/ExamplesManual/HTML/862.htm",
+          "Mapping": "해석 요소 번호·연결 절점·축선 좌표 기반 재구성",
+          "AxisConvention": "OpenSees X,Y → IFC X,Z; 응답은 원본 해석 좌표로 표시",
+          "DisplayAssumption": "공식 기둥 단면 15×24 in의 외곽만 표현. 철근·접합 상세 생략.",
+          "id": 32
+        }
+      },
+      "has_geometry": true
+    },
+    {
+      "source_id": "2aIiAYHjnVf9iBF2vNqPqz",
+      "express_id": 41,
+      "name": "기둥 2 · 절점 2→4",
+      "class": "IfcColumn",
+      "storey": "1층 골조",
+      "material": "교육용 RC 골조 / 보 탄성 요소",
+      "psets": {
+        "Learning_AnalysisMapping": {
+          "AnalysisElement": 2,
+          "StartNode": 2,
+          "EndNode": 4,
+          "SourceModel": "https://opensees.berkeley.edu/OpenSees/manuals/ExamplesManual/HTML/862.htm",
+          "Mapping": "해석 요소 번호·연결 절점·축선 좌표 기반 재구성",
+          "AxisConvention": "OpenSees X,Y → IFC X,Z; 응답은 원본 해석 좌표로 표시",
+          "DisplayAssumption": "공식 기둥 단면 15×24 in의 외곽만 표현. 철근·접합 상세 생략.",
+          "id": 56
+        }
+      },
+      "has_geometry": true
+    },
+    {
+      "source_id": "1yPtwMEpHR0AomruBYsUVe",
+      "express_id": 65,
+      "name": "보 3 · 절점 3→4",
+      "class": "IfcBeam",
+      "storey": "1층 골조",
+      "material": "교육용 RC 골조 / 보 탄성 요소",
+      "psets": {
+        "Learning_AnalysisMapping": {
+          "AnalysisElement": 3,
+          "StartNode": 3,
+          "EndNode": 4,
+          "SourceModel": "https://opensees.berkeley.edu/OpenSees/manuals/ExamplesManual/HTML/862.htm",
+          "Mapping": "해석 요소 번호·연결 절점·축선 좌표 기반 재구성",
+          "AxisConvention": "OpenSees X,Y → IFC X,Z; 응답은 원본 해석 좌표로 표시",
+          "DisplayAssumption": "공식 보 A=360 in², Iz=8640 in⁴에 맞춘 등가 직사각형 표시. 실제 시공 단면 아님.",
+          "id": 80
+        }
+      },
+      "has_geometry": true
+    }
+  ]
+}

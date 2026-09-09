@@ -14,8 +14,10 @@ WORKDIR /app
 COPY requirements-web.txt ./
 RUN pip install --no-cache-dir -r requirements-web.txt
 COPY backend/app.py ./backend/app.py
+COPY backend/analysis_examples.py ./backend/analysis_examples.py
 COPY data/derived/yeouido_display_20260809.geojson ./data/derived/yeouido_display_20260809.geojson
 COPY data/samples/ ./data/samples/
+COPY data/portal/ ./data/portal/
 COPY --from=frontend /build/dist ./dist
 USER 10001:10001
 EXPOSE 10000

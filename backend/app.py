@@ -17,6 +17,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
+from backend.analysis_examples import PORTAL_DATASET, PORTAL_DIR, load_example, summary, object_response
 
 ROOT = Path(__file__).resolve().parents[1]
 GIS_FILE = ROOT / "data/derived/yeouido_display_20260809.geojson"
@@ -51,6 +52,7 @@ CREATE TABLE IF NOT EXISTS representation(id TEXT PRIMARY KEY, asset_id TEXT NOT
 CREATE TABLE IF NOT EXISTS repair_candidate(id TEXT PRIMARY KEY, representation_id TEXT NOT NULL REFERENCES representation(id), status TEXT NOT NULL CHECK(status IN ('candidate','excluded')), memo TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>=1), created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS candidate_event(id TEXT PRIMARY KEY, candidate_id TEXT NOT NULL REFERENCES repair_candidate(id), sequence INTEGER NOT NULL, event_type TEXT NOT NULL, snapshot TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(candidate_id,sequence));
 CREATE TABLE IF NOT EXISTS request_record(operation TEXT NOT NULL, client_request_id TEXT NOT NULL, payload_hash TEXT NOT NULL, response_snapshot TEXT NOT NULL, PRIMARY KEY(operation,client_request_id));
+CREATE TABLE IF NOT EXISTS analysis_example_version(id TEXT PRIMARY KEY, dataset_version_id TEXT NOT NULL REFERENCES dataset_version(id), content_sha256 TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_candidate_rep ON repair_candidate(representation_id,status);
 """
 
@@ -118,6 +120,27 @@ def create_app(db_path=None):
                     aid, rid = uid("asset:bim:"+source),uid("rep:"+BIM_DATASET+":"+source)
                     c.execute("INSERT OR IGNORE INTO asset VALUES(?,?,?,?,?)",(aid,"educational-school","element",building,p["name"]))
                     c.execute("INSERT OR IGNORE INTO representation VALUES(?,?,?,?,?,?,?,?)",(rid,aid,BIM_DATASET,source,p["class"],p["name"],p.get("storey") or "층 미확인",dump(p)))
+            portal = json.loads((PORTAL_DIR/'portal_index.json').read_text(encoding='utf-8'))
+            example = load_example()
+            manifest = {'kind':'bim','count':3,'counts':portal['counts'],'source':'OpenSees 공식 예제 기반 학습용 IFC',
+                        'source_url':portal['source_url'],'file_id':'portal-ifc','sha256':portal['sha256'],
+                        'schema':'IFC4','note':'공식 예제 축선 재구성 · 여의도/학교와 무관 · 종료 시점 절점 응답만 연결',
+                        'license_note':portal['license_note']}
+            old = c.execute('SELECT manifest FROM dataset_version WHERE id=?',(PORTAL_DATASET,)).fetchone()
+            if old and json.loads(old[0])['sha256'] != manifest['sha256']:
+                raise RuntimeError('Portal source changed; register a new version')
+            c.execute('INSERT OR IGNORE INTO dataset_version VALUES(?,?,?,?)',(PORTAL_DATASET,'educational-portal','지진 예제 골조',dump(manifest)))
+            response_hash = hashlib.sha256(dump(example).encode()).hexdigest()
+            existing = c.execute('SELECT content_sha256 FROM analysis_example_version WHERE id=?',(example['id'],)).fetchone()
+            if existing and existing[0] != response_hash:
+                raise RuntimeError('Published response changed; register a new scenario version')
+            c.execute('INSERT OR IGNORE INTO analysis_example_version VALUES(?,?,?)',(example['id'],PORTAL_DATASET,response_hash))
+            building = uid('asset:'+PORTAL_DATASET)
+            c.execute('INSERT OR IGNORE INTO asset VALUES(?,?,?,?,?)',(building,'educational-portal','building',None,'지진 예제 골조'))
+            for p in portal['records']:
+                aid,rid = uid('asset:'+PORTAL_DATASET+':'+p['source_id']),uid('rep:'+PORTAL_DATASET+':'+p['source_id'])
+                c.execute('INSERT OR IGNORE INTO asset VALUES(?,?,?,?,?)',(aid,'educational-portal','element',building,p['name']))
+                c.execute('INSERT OR IGNORE INTO representation VALUES(?,?,?,?,?,?,?,?)',(rid,aid,PORTAL_DATASET,p['source_id'],p['class'],p['name'],p['storey'],dump(p)))
             c.execute("PRAGMA optimize")
 
     @asynccontextmanager
@@ -125,7 +148,7 @@ def create_app(db_path=None):
         seed()
         yield
 
-    app = FastAPI(title="여의도 BIM 연구실", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="여의도 BIM 연구실", version="0.2.0", lifespan=lifespan)
 
     @app.middleware("http")
     async def test_access(request: Request, call_next):
@@ -162,7 +185,7 @@ def create_app(db_path=None):
 
     @app.get("/api/v1/health")
     def health():
-        return {"status":"ok","application":"yeouido-bim-lab","version":"0.1.0","assessment_ready":False}
+        return {"status":"ok","application":"yeouido-bim-lab","version":"0.2.0","assessment_ready":False}
 
     @app.get("/api/v1/config")
     def config():
@@ -191,8 +214,43 @@ def create_app(db_path=None):
     def representation(id_: str):
         with db() as c: return rep(c,id_)
 
+    def example_checked():
+        try:
+            example = load_example()
+            with db() as c:
+                registered = c.execute('SELECT content_sha256 FROM analysis_example_version WHERE id=?',(example['id'],)).fetchone()
+            if not registered or registered[0] != hashlib.sha256(dump(example).encode()).hexdigest():
+                raise ValueError('예제 응답이 등록 버전과 다릅니다. 새 시나리오 버전이 필요합니다.')
+            return example
+        except (ValueError, KeyError, OSError) as exc:
+            fail(409,'example_invalid',str(exc))
+
+    @app.get('/api/v1/analysis-scenarios')
+    def analysis_scenarios(dataset_version_id: str):
+        with db() as c:
+            if not c.execute('SELECT 1 FROM dataset_version WHERE id=?',(dataset_version_id,)).fetchone():
+                fail(404,'resource_not_found','데이터 버전이 없습니다.')
+        return {'items':[summary(example_checked())] if dataset_version_id==PORTAL_DATASET else []}
+
+    @app.get('/api/v1/representations/{id_}/analysis-response')
+    def analysis_response(id_: str, scenario_id: str):
+        with db() as c: record=rep(c,id_)
+        example = example_checked()
+        if scenario_id != example['id']: fail(404,'resource_not_found','시나리오가 없습니다.')
+        if record['dataset_version_id'] != example['dataset_version_id']:
+            fail(409,'model_mismatch','이 시나리오는 선택한 BIM 모델에 대응하지 않습니다.')
+        return object_response(example,record['source_id'])
+
     @app.get("/api/v1/files/{file_id}")
     def files(file_id: str):
+        if file_id in ('portal-ifc','portal-fragments'):
+            example_checked()
+            if file_id=='portal-ifc': return FileResponse(PORTAL_DIR/'portal.ifc',media_type='application/octet-stream')
+            path=PORTAL_DIR/'portal.frag'
+            meta=json.loads((PORTAL_DIR/'fragment_manifest.json').read_text(encoding='utf-8'))
+            if meta['source_sha256'] != example_checked()['model_sha256'] or hashlib.sha256(path.read_bytes()).hexdigest()!=meta['fragment_sha256']:
+                fail(409,'source_changed','예제 표시 모델의 버전이 일치하지 않습니다.')
+            return FileResponse(path,media_type='application/octet-stream')
         if file_id=="school-fragments":
             path=ROOT/"data/samples/school_structure.frag"
             meta_path=ROOT/"data/samples/fragment_manifest.json"
