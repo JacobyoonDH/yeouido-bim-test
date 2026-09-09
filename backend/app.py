@@ -19,6 +19,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from backend.analysis_examples import PORTAL_DATASET, PORTAL_DIR, load_example, summary, object_response
 from backend.learning_assessment import register_learning_routes
+from backend import mep
+from backend.inspections import register_routes as register_inspections
 
 ROOT = Path(__file__).resolve().parents[1]
 GIS_FILE = ROOT / "data/derived/yeouido_display_20260809.geojson"
@@ -57,6 +59,9 @@ CREATE TABLE IF NOT EXISTS analysis_example_version(id TEXT PRIMARY KEY, dataset
 CREATE TABLE IF NOT EXISTS learning_assessment_run(id TEXT PRIMARY KEY, dataset_version_id TEXT NOT NULL REFERENCES dataset_version(id), created_at TEXT NOT NULL, snapshot TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS learning_assessment_result(id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES learning_assessment_run(id), representation_id TEXT NOT NULL REFERENCES representation(id), snapshot TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS candidate_basis(candidate_id TEXT PRIMARY KEY REFERENCES repair_candidate(id), result_id TEXT NOT NULL REFERENCES learning_assessment_result(id));
+CREATE TABLE IF NOT EXISTS inspection_record(id TEXT PRIMARY KEY, representation_id TEXT NOT NULL REFERENCES representation(id), created_at TEXT NOT NULL, snapshot TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS candidate_inspection_basis(candidate_id TEXT PRIMARY KEY REFERENCES repair_candidate(id), inspection_id TEXT NOT NULL REFERENCES inspection_record(id));
+CREATE INDEX IF NOT EXISTS idx_inspection_rep ON inspection_record(representation_id,created_at);
 CREATE INDEX IF NOT EXISTS idx_candidate_rep ON repair_candidate(representation_id,status);
 """
 
@@ -145,6 +150,7 @@ def create_app(db_path=None):
                 aid,rid = uid('asset:'+PORTAL_DATASET+':'+p['source_id']),uid('rep:'+PORTAL_DATASET+':'+p['source_id'])
                 c.execute('INSERT OR IGNORE INTO asset VALUES(?,?,?,?,?)',(aid,'educational-portal','element',building,p['name']))
                 c.execute('INSERT OR IGNORE INTO representation VALUES(?,?,?,?,?,?,?,?)',(rid,aid,PORTAL_DATASET,p['source_id'],p['class'],p['name'],p['storey'],dump(p)))
+            mep.seed(c,uid,dump)
             c.execute("PRAGMA optimize")
 
     @asynccontextmanager
@@ -152,7 +158,7 @@ def create_app(db_path=None):
         seed()
         yield
 
-    app = FastAPI(title="여의도 BIM 연구실", version="0.3.0", lifespan=lifespan)
+    app = FastAPI(title="여의도 BIM 연구실", version="0.4.0", lifespan=lifespan)
 
     @app.middleware("http")
     async def test_access(request: Request, call_next):
@@ -189,7 +195,7 @@ def create_app(db_path=None):
 
     @app.get("/api/v1/health")
     def health():
-        return {"status":"ok","application":"yeouido-bim-lab","version":"0.3.0","assessment_ready":False,"learning_assessment_ready":True}
+        return {"status":"ok","application":"yeouido-bim-lab","version":"0.4.0","assessment_ready":False,"learning_assessment_ready":True}
 
     @app.get("/api/v1/config")
     def config():
@@ -247,6 +253,11 @@ def create_app(db_path=None):
 
     @app.get("/api/v1/files/{file_id}")
     def files(file_id: str):
+        if file_id in ('mep-ifc','mep-fragments'):
+            try:
+                with db() as c: path=mep.checked_file(c,file_id)
+            except (ValueError,KeyError,OSError) as exc:fail(409,'source_changed',str(exc))
+            return FileResponse(path,media_type='application/octet-stream')
         if file_id in ('portal-ifc','portal-fragments'):
             example_checked()
             if file_id=='portal-ifc': return FileResponse(PORTAL_DIR/'portal.ifc',media_type='application/octet-stream')
@@ -292,11 +303,16 @@ def create_app(db_path=None):
         if basis_row:
             value,run=json.loads(basis_row['snapshot']),json.loads(basis_row['run_snapshot'])
             basis={'result_id':basis_row['id'],'run_id':basis_row['run_id'],'name':run['name'],'input_kind':'educational_assumption','expected_cost_krw':value['expected_cost_krw'],'loss_ratio':value['loss_ratio'],'parameters':run['parameters']}
-        return dict(row)|{"label":r["label"],"context_id":r["context_id"],"class":r["class"],"source_id":r["source_id"],"dataset_version_id":r["dataset_version_id"],"basis_result_id":basis['result_id'] if basis else None,'basis':basis}
+        inspection_row=c.execute('SELECT ir.snapshot FROM candidate_inspection_basis cb JOIN inspection_record ir ON ir.id=cb.inspection_id WHERE cb.candidate_id=?',(id_,)).fetchone()
+        inspection=json.loads(inspection_row[0]) if inspection_row else None
+        return dict(row)|{"label":r["label"],"context_id":r["context_id"],"class":r["class"],"source_id":r["source_id"],"dataset_version_id":r["dataset_version_id"],"basis_result_id":basis['result_id'] if basis else None,'basis':basis,'inspection_basis':inspection,'basis_inspection_id':inspection['id'] if inspection else None}
 
     def replay(c, operation, body):
         key=str(body.client_request_id)
-        digest=hashlib.sha256(dump(body.model_dump(mode="json")).encode()).hexdigest()
+        payload=body.model_dump(mode="json")
+        # Preserve v0.3 candidate request hashes when no new inspection basis is used.
+        if payload.get('basis_inspection_id','absent') is None:payload.pop('basis_inspection_id')
+        digest=hashlib.sha256(dump(payload).encode()).hexdigest()
         old=c.execute("SELECT * FROM request_record WHERE operation=? AND client_request_id=?",(operation,key)).fetchone()
         if old:
             if old["payload_hash"]!=digest: fail(409,"request_reused","같은 요청 ID의 내용이 변경되었습니다.")
@@ -313,6 +329,11 @@ def create_app(db_path=None):
             result,key,digest=replay(c,"create-candidate",body)
             if result: return result
             rep(c,body.representation_id)
+            if body.basis_inspection_id is not None:
+                if body.basis_result_id is not None:fail(422,'multiple_basis','후보 하나에는 선정 근거 하나를 연결해 주세요.')
+                inspection=c.execute('SELECT representation_id FROM inspection_record WHERE id=?',(body.basis_inspection_id,)).fetchone()
+                if not inspection:fail(409,'input_not_ready','선정 근거로 사용할 점검 기록이 없습니다.')
+                if inspection['representation_id']!=body.representation_id:fail(409,'basis_mismatch','다른 객체의 점검 기록을 연결할 수 없습니다.')
             if body.basis_result_id is not None:
                 basis=c.execute('SELECT representation_id,snapshot FROM learning_assessment_result WHERE id=?',(body.basis_result_id,)).fetchone()
                 if not basis: fail(409,'input_not_ready','선정 근거로 사용할 저장 결과가 없습니다.')
@@ -322,6 +343,8 @@ def create_app(db_path=None):
             c.execute("INSERT INTO repair_candidate VALUES(?,?,?,?,?,?,?)",(id_,body.representation_id,"candidate",body.memo,1,stamp,stamp))
             if body.basis_result_id is not None:
                 c.execute('INSERT INTO candidate_basis VALUES(?,?)',(id_,body.basis_result_id))
+            if body.basis_inspection_id is not None:
+                c.execute('INSERT INTO candidate_inspection_basis VALUES(?,?)',(id_,body.basis_inspection_id))
             result=candidate(c,id_)
             c.execute("INSERT INTO candidate_event VALUES(?,?,?,?,?,?)",(str(uuid4()),id_,1,"created",dump(result),stamp))
             receipt(c,"create-candidate",key,digest,result)
@@ -360,6 +383,7 @@ def create_app(db_path=None):
             return result
 
     register_learning_routes(app,db,rep,replay,receipt,fail,dump,now,example_checked)
+    register_inspections(app,db,rep,replay,receipt,fail,dump,now)
 
     if (ROOT/"dist").exists():
         app.mount("/",StaticFiles(directory=ROOT/"dist",html=True),name="frontend")
@@ -371,6 +395,7 @@ class CandidateCreate(BaseModel):
     client_request_id:UUID
     representation_id:str
     basis_result_id:str|None=None
+    basis_inspection_id:str|None=None
     memo:str=Field(default="",max_length=4000)
 
 

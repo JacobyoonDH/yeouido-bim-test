@@ -1,0 +1,147 @@
+{
+  "schema": "IFC4",
+  "sha256": "13ab3bac727e89e241e8f5e7957290c7b1cd337523e578d81410cc70686a79cd",
+  "length_unit_to_m": 1.0,
+  "counts": {
+    "IfcPipeSegment": 2,
+    "IfcValve": 1,
+    "IfcUnitaryEquipment": 1,
+    "IfcDuctSegment": 2
+  },
+  "records": [
+    {
+      "source_id": "0geXa0tPDOsxLU9uDwdc_T",
+      "express_id": 16,
+      "name": "P-01 · 공급 배관",
+      "class": "IfcPipeSegment",
+      "storey": "설비 학습층",
+      "material": "강재 가정",
+      "psets": {
+        "Learning_Facility": {
+          "설비 태그": "P-01",
+          "계통 표시": "학습용 배관 계통",
+          "선정 단위": "IFC 객체 1개",
+          "표시 축 길이 (m)": 3.0,
+          "표시 단면 (m)": "직경 0.1",
+          "자료 구분": "직접 작성한 교육용 가정 모델 · 실제 시설 아님",
+          "형상 한계": "단순 외곽 형상. 관벽·접합·지지·앵커·내부 부품·포트 연결 미구현",
+          "성능 자료": "유량·압력·용량·내진 성능·해석결과 미확보",
+          "id": 32
+        }
+      },
+      "has_geometry": true
+    },
+    {
+      "source_id": "1Uh6OERgjUPhvkP1aXlHaE",
+      "express_id": 42,
+      "name": "V-01 · 차단 밸브",
+      "class": "IfcValve",
+      "storey": "설비 학습층",
+      "material": "금속 가정",
+      "psets": {
+        "Learning_Facility": {
+          "설비 태그": "V-01",
+          "계통 표시": "학습용 배관 계통",
+          "선정 단위": "IFC 객체 1개",
+          "표시 축 길이 (m)": 0.3999999999999999,
+          "표시 단면 (m)": "0.22 × 0.3",
+          "자료 구분": "직접 작성한 교육용 가정 모델 · 실제 시설 아님",
+          "형상 한계": "단순 외곽 형상. 관벽·접합·지지·앵커·내부 부품·포트 연결 미구현",
+          "성능 자료": "유량·압력·용량·내진 성능·해석결과 미확보",
+          "id": 57
+        }
+      },
+      "has_geometry": true
+    },
+    {
+      "source_id": "2H57lqRmLNr8XanQHMFZxL",
+      "express_id": 67,
+      "name": "P-02 · 공급 배관",
+      "class": "IfcPipeSegment",
+      "storey": "설비 학습층",
+      "material": "강재 가정",
+      "psets": {
+        "Learning_Facility": {
+          "설비 태그": "P-02",
+          "계통 표시": "학습용 배관 계통",
+          "선정 단위": "IFC 객체 1개",
+          "표시 축 길이 (m)": 3.0000000000000004,
+          "표시 단면 (m)": "직경 0.1",
+          "자료 구분": "직접 작성한 교육용 가정 모델 · 실제 시설 아님",
+          "형상 한계": "단순 외곽 형상. 관벽·접합·지지·앵커·내부 부품·포트 연결 미구현",
+          "성능 자료": "유량·압력·용량·내진 성능·해석결과 미확보",
+          "id": 82
+        }
+      },
+      "has_geometry": true
+    },
+    {
+      "source_id": "0cpTpS3BPPfA9KtyqX2ADo",
+      "express_id": 92,
+      "name": "AHU-01 · 공조기",
+      "class": "IfcUnitaryEquipment",
+      "storey": "설비 학습층",
+      "material": "금속 외함 가정",
+      "psets": {
+        "Learning_Facility": {
+          "설비 태그": "AHU-01",
+          "계통 표시": "학습용 공조 계통",
+          "선정 단위": "IFC 객체 1개",
+          "표시 축 길이 (m)": 2.0,
+          "표시 단면 (m)": "1.2 × 1.2",
+          "자료 구분": "직접 작성한 교육용 가정 모델 · 실제 시설 아님",
+          "형상 한계": "단순 외곽 형상. 관벽·접합·지지·앵커·내부 부품·포트 연결 미구현",
+          "성능 자료": "유량·압력·용량·내진 성능·해석결과 미확보",
+          "id": 107
+        }
+      },
+      "has_geometry": true
+    },
+    {
+      "source_id": "1cugQO00rLj8C7Q5vaX7Ou",
+      "express_id": 117,
+      "name": "D-01 · 급기 덕트",
+      "class": "IfcDuctSegment",
+      "storey": "설비 학습층",
+      "material": "아연도금 강판 가정",
+      "psets": {
+        "Learning_Facility": {
+          "설비 태그": "D-01",
+          "계통 표시": "학습용 공조 계통",
+          "선정 단위": "IFC 객체 1개",
+          "표시 축 길이 (m)": 2.2,
+          "표시 단면 (m)": "0.6 × 0.4",
+          "자료 구분": "직접 작성한 교육용 가정 모델 · 실제 시설 아님",
+          "형상 한계": "단순 외곽 형상. 관벽·접합·지지·앵커·내부 부품·포트 연결 미구현",
+          "성능 자료": "유량·압력·용량·내진 성능·해석결과 미확보",
+          "id": 132
+        }
+      },
+      "has_geometry": true
+    },
+    {
+      "source_id": "2pzWxHltbVAwRQ5bJs2gqr",
+      "express_id": 142,
+      "name": "D-02 · 급기 덕트",
+      "class": "IfcDuctSegment",
+      "storey": "설비 학습층",
+      "material": "아연도금 강판 가정",
+      "psets": {
+        "Learning_Facility": {
+          "설비 태그": "D-02",
+          "계통 표시": "학습용 공조 계통",
+          "선정 단위": "IFC 객체 1개",
+          "표시 축 길이 (m)": 2.2,
+          "표시 단면 (m)": "0.6 × 0.4",
+          "자료 구분": "직접 작성한 교육용 가정 모델 · 실제 시설 아님",
+          "형상 한계": "단순 외곽 형상. 관벽·접합·지지·앵커·내부 부품·포트 연결 미구현",
+          "성능 자료": "유량·압력·용량·내진 성능·해석결과 미확보",
+          "id": 157
+        }
+      },
+      "has_geometry": true
+    }
+  ],
+  "source": "Locally authored educational schematic; no real asset correspondence",
+  "license_note": "Project-authored example; no third-party model copied."
+}

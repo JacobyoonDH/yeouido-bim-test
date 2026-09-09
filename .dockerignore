@@ -14,6 +14,8 @@
 !backend/app.py
 !backend/analysis_examples.py
 !backend/learning_assessment.py
+!backend/mep.py
+!backend/inspections.py
 !data/
 !data/derived/
 !data/derived/yeouido_display_20260809.geojson
@@ -25,3 +27,5 @@
 !data/samples/THATOPEN-LICENSE.md
 !data/portal/
 !data/portal/**
+!data/mep/
+!data/mep/**
