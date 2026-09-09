@@ -11,8 +11,9 @@ export default function BimView({selected,onPick,camera,homeSignal,fragmentFile,
  const selectedRef=useRef(selected);selectedRef.current=selected;
  const focused=useRef<string|null>(camera.current?.selectedSource??null);
  const selectionQueue=useRef(Promise.resolve());
+ const lastHome=useRef(homeSignal);
  const scopeKey=visibleSources===null?'*':visibleSources.join('|');
- const [status,setStatus]=useState('교육용 학교 구조 모델을 준비하는 중…'),[ready,setReady]=useState(false);
+ const [status,setStatus]=useState(`${title}을 준비하는 중…`),[ready,setReady]=useState(false);
  const fullBox=useRef<THREE.Box3|null>(null);
  useEffect(()=>{
   if(!host.current)return;
@@ -65,6 +66,6 @@ export default function BimView({selected,onPick,camera,homeSignal,fragmentFile,
   focused.current=selected;
   if(active)await f.core.update(true);
  };selectionQueue.current=selectionQueue.current.then(select).catch(e=>{if(active)setStatus((e as Error).message);});return()=>{active=false;};},[selected,ready,scopeKey,displayMode]);
- useEffect(()=>{if(!homeSignal||!ready)return;let active=true;selectionQueue.current=selectionQueue.current.then(async()=>{const m=model.current,w=worldRef.current;if(!active||!m||!w)return;const ids=await m.getItemsByVisibility(true);if(active&&ids.length)await w.camera.controls.fitToBox(await m.getMergedBox(ids),true);}).catch(e=>{if(active)setStatus((e as Error).message);});return()=>{active=false;};},[homeSignal,ready]);
+ useEffect(()=>{if(homeSignal===lastHome.current||!ready)return;lastHome.current=homeSignal;let active=true;selectionQueue.current=selectionQueue.current.then(async()=>{const m=model.current,w=worldRef.current;if(!active||!m||!w)return;const ids=await m.getItemsByVisibility(true);if(active&&ids.length)await w.camera.controls.fitToBox(await m.getMergedBox(ids),true);}).catch(e=>{if(active)setStatus((e as Error).message);});return()=>{active=false;};},[homeSignal,ready]);
  return <><div className="canvas-host" ref={host} aria-label="교육용 IFC 3D 모델"/>{status&&<div className="scene-message" role="status">{status}</div>}<div className="map-caption">{title} · IFC4<br/><span>{visibleSources?.length===0?'조건에 맞는 객체가 없습니다. 표시 초기화를 이용하세요.':'층·유형 필터는 목록과 3D에 함께 적용됩니다.'}</span></div><div className="legend"><i className="selection"/>선택 객체 <span>· 드래그 회전 / 휠 확대</span></div></>;
 }
