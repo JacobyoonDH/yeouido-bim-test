@@ -16,6 +16,7 @@
 !backend/learning_assessment.py
 !backend/mep.py
 !backend/inspections.py
+!backend/backups.py
 !data/
 !data/derived/
 !data/derived/yeouido_display_20260809.geojson

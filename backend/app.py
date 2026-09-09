@@ -21,6 +21,7 @@ from backend.analysis_examples import PORTAL_DATASET, PORTAL_DIR, load_example, 
 from backend.learning_assessment import register_learning_routes
 from backend import mep
 from backend.inspections import register_routes as register_inspections
+from backend.backups import register_routes as register_backups
 
 ROOT = Path(__file__).resolve().parents[1]
 GIS_FILE = ROOT / "data/derived/yeouido_display_20260809.geojson"
@@ -158,7 +159,7 @@ def create_app(db_path=None):
         seed()
         yield
 
-    app = FastAPI(title="여의도 BIM 연구실", version="0.4.0", lifespan=lifespan)
+    app = FastAPI(title="여의도 BIM 연구실", version="0.5.0", lifespan=lifespan)
 
     @app.middleware("http")
     async def test_access(request: Request, call_next):
@@ -195,7 +196,7 @@ def create_app(db_path=None):
 
     @app.get("/api/v1/health")
     def health():
-        return {"status":"ok","application":"yeouido-bim-lab","version":"0.4.0","assessment_ready":False,"learning_assessment_ready":True}
+        return {"status":"ok","application":"yeouido-bim-lab","version":"0.5.0","assessment_ready":False,"learning_assessment_ready":True}
 
     @app.get("/api/v1/config")
     def config():
@@ -384,6 +385,7 @@ def create_app(db_path=None):
 
     register_learning_routes(app,db,rep,replay,receipt,fail,dump,now,example_checked)
     register_inspections(app,db,rep,replay,receipt,fail,dump,now)
+    register_backups(app,db,rep,candidate,replay,receipt,fail,dump,now)
 
     if (ROOT/"dist").exists():
         app.mount("/",StaticFiles(directory=ROOT/"dist",html=True),name="frontend")
