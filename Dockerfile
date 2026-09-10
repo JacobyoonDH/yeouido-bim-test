@@ -19,6 +19,7 @@ COPY backend/learning_assessment.py ./backend/learning_assessment.py
 COPY backend/mep.py ./backend/mep.py
 COPY backend/inspections.py ./backend/inspections.py
 COPY backend/backups.py ./backend/backups.py
+COPY backend/response_imports.py ./backend/response_imports.py
 COPY data/derived/yeouido_display_20260809.geojson ./data/derived/yeouido_display_20260809.geojson
 COPY data/samples/ ./data/samples/
 COPY data/portal/ ./data/portal/

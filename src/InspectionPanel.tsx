@@ -5,11 +5,11 @@ type Template={version:string;items:{key:string;label:string}[];notice:string};
 export type Inspection={id:string;observed_on:string;created_at:string;notes:string;checks:Record<string,Check>;template:Template;attention_count:number;not_checked_count:number};
 const labels:Record<Check,string>={not_checked:'미확인',no_issue:'관찰 시 특이사항 없음',attention:'추가 확인 필요'};
 function today(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
-export default function InspectionPanel({representation,onCandidateSaved}:{representation:string;onCandidateSaved:()=>Promise<unknown>}){
+export default function InspectionPanel({representation,onCandidateSaved,refreshSignal=0}:{representation:string;onCandidateSaved:()=>Promise<unknown>;refreshSignal?:number}){
  const [template,setTemplate]=useState<Template|null>(null),[records,setRecords]=useState<Inspection[]>([]),[checks,setChecks]=useState<Record<string,Check>>({}),[date,setDate]=useState(today),[notes,setNotes]=useState('');
  const [error,setError]=useState(''),[busy,setBusy]=useState(false),[saved,setSaved]=useState<string[]>([]),[message,setMessage]=useState('');
  const pending=useRef<{signature:string;id:string}|null>(null),requests=useRef(new Map<string,string>());
- useEffect(()=>{let active=true;api<{template:Template;items:Inspection[]}>(`/representations/${representation}/inspections`).then(r=>{if(active){setTemplate(r.template);setRecords(r.items);setChecks(Object.fromEntries(r.template.items.map(i=>[i.key,'not_checked'])));}}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[representation]);
+ useEffect(()=>{let active=true;api<{template:Template;items:Inspection[]}>(`/representations/${representation}/inspections`).then(r=>{if(active){setTemplate(r.template);setRecords(r.items);setChecks(old=>Object.keys(old).length?old:Object.fromEntries(r.template.items.map(i=>[i.key,'not_checked'])));}}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[representation,refreshSignal]);
  async function save(){if(!template)return;setBusy(true);setError('');setMessage('');try{
   const values={template_version:template.version,observed_on:date,checks,notes},signature=JSON.stringify(values);
   if(pending.current?.signature!==signature)pending.current={signature,id:crypto.randomUUID()};

@@ -22,6 +22,7 @@ from backend.learning_assessment import register_learning_routes
 from backend import mep
 from backend.inspections import register_routes as register_inspections
 from backend.backups import register_routes as register_backups
+from backend.response_imports import register_routes as register_response_imports
 
 ROOT = Path(__file__).resolve().parents[1]
 GIS_FILE = ROOT / "data/derived/yeouido_display_20260809.geojson"
@@ -63,6 +64,8 @@ CREATE TABLE IF NOT EXISTS candidate_basis(candidate_id TEXT PRIMARY KEY REFEREN
 CREATE TABLE IF NOT EXISTS inspection_record(id TEXT PRIMARY KEY, representation_id TEXT NOT NULL REFERENCES representation(id), created_at TEXT NOT NULL, snapshot TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS candidate_inspection_basis(candidate_id TEXT PRIMARY KEY REFERENCES repair_candidate(id), inspection_id TEXT NOT NULL REFERENCES inspection_record(id));
 CREATE INDEX IF NOT EXISTS idx_inspection_rep ON inspection_record(representation_id,created_at);
+CREATE TABLE IF NOT EXISTS response_import(id TEXT PRIMARY KEY, dataset_version_id TEXT NOT NULL REFERENCES dataset_version(id), document_sha256 TEXT NOT NULL, created_at TEXT NOT NULL, snapshot TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_response_import_hash ON response_import(document_sha256);
 CREATE INDEX IF NOT EXISTS idx_candidate_rep ON repair_candidate(representation_id,status);
 """
 
@@ -159,7 +162,7 @@ def create_app(db_path=None):
         seed()
         yield
 
-    app = FastAPI(title="여의도 BIM 연구실", version="0.5.0", lifespan=lifespan)
+    app = FastAPI(title="여의도 BIM 연구실", version="0.6.0", lifespan=lifespan)
 
     @app.middleware("http")
     async def test_access(request: Request, call_next):
@@ -196,7 +199,7 @@ def create_app(db_path=None):
 
     @app.get("/api/v1/health")
     def health():
-        return {"status":"ok","application":"yeouido-bim-lab","version":"0.5.0","assessment_ready":False,"learning_assessment_ready":True}
+        return {"status":"ok","application":"yeouido-bim-lab","version":"0.6.0","assessment_ready":False,"learning_assessment_ready":True}
 
     @app.get("/api/v1/config")
     def config():
@@ -386,6 +389,7 @@ def create_app(db_path=None):
     register_learning_routes(app,db,rep,replay,receipt,fail,dump,now,example_checked)
     register_inspections(app,db,rep,replay,receipt,fail,dump,now)
     register_backups(app,db,rep,candidate,replay,receipt,fail,dump,now)
+    register_response_imports(app,db,rep,replay,receipt,fail,dump,now)
 
     if (ROOT/"dist").exists():
         app.mount("/",StaticFiles(directory=ROOT/"dist",html=True),name="frontend")

@@ -11,8 +11,9 @@ from pydantic import BaseModel, ConfigDict
 from starlette.concurrency import run_in_threadpool
 from backend.learning_assessment import LearningRequest, calculate
 from backend.inspections import InspectionRequest, template
+from backend.response_imports import prepare as prepare_response
 
-FORMAT='yeouido-bim-records-v1'
+FORMAT='yeouido-bim-records-v2'
 MAX_BYTES=8*1024*1024
 MAX_RECORDS=5000
 CORE=('id','representation_id','status','memo','revision','created_at','updated_at')
@@ -56,8 +57,10 @@ def unique(rows):
 def export_archive(c,dump,now):
     runs=[json.loads(r[0]) for r in c.execute('SELECT snapshot FROM learning_assessment_run ORDER BY id')]
     inspections=[json.loads(r[0]) for r in c.execute('SELECT snapshot FROM inspection_record ORDER BY id')]
+    imports=[json.loads(r[0]) for r in c.execute('SELECT snapshot FROM response_import ORDER BY id')]
     candidates=[]
     datasets={r['dataset_version_id'] for r in runs+inspections}
+    datasets.update(r['document']['dataset_version_id'] for r in imports)
     for row in c.execute('SELECT * FROM repair_candidate ORDER BY id'):
         record=dict(row)
         datasets.add(c.execute('SELECT dataset_version_id FROM representation WHERE id=?',(row['representation_id'],)).fetchone()[0])
@@ -71,17 +74,17 @@ def export_archive(c,dump,now):
         row=c.execute('SELECT context_id,manifest FROM dataset_version WHERE id=?',(id_,)).fetchone()
         manifest=json.loads(row['manifest'])
         versions.append({'id':id_,'context_id':row['context_id'],'sha256':manifest['sha256'],'index_sha256':manifest.get('index_sha256')})
-    payload={'datasets':versions,'learning_runs':runs,'inspections':inspections,'candidates':candidates}
-    for records in [runs,inspections,candidates]:require(len(records)<=MAX_RECORDS,'백업 기록 수 제한을 초과했습니다.')
+    payload={'datasets':versions,'learning_runs':runs,'inspections':inspections,'candidates':candidates,'response_imports':imports}
+    for records in [runs,inspections,candidates,imports]:require(len(records)<=MAX_RECORDS,'백업 기록 수 제한을 초과했습니다.')
     require(sum(len(r['events']) for r in candidates)<=MAX_RECORDS,'후보 이력 수 제한을 초과했습니다.')
     return {'format':FORMAT,'exported_at':now(),'payload':payload,'sha256':hashlib.sha256(dump(payload).encode()).hexdigest()}
 
 def restore(c,archive,rep,candidate,dump,fail):
     exact_keys(archive,['format','exported_at','payload','sha256'])
-    require(archive['format']==FORMAT,'지원하지 않는 백업 형식입니다.')
+    require(archive['format'] in (FORMAT,'yeouido-bim-records-v1'),'지원하지 않는 백업 형식입니다.')
     timestamp(archive['exported_at'])
     payload=archive['payload']
-    exact_keys(payload,['datasets','learning_runs','inspections','candidates'])
+    exact_keys(payload,['datasets','learning_runs','inspections','candidates']+(['response_imports'] if archive['format']==FORMAT else []))
     require(hashlib.sha256(dump(payload).encode()).hexdigest()==archive['sha256'],'백업 체크섬이 일치하지 않습니다.')
     require(isinstance(payload['datasets'],list) and len(payload['datasets'])<=100,'모델 버전 목록이 올바르지 않습니다.')
     versions=set()
@@ -94,7 +97,7 @@ def restore(c,archive,rep,candidate,dump,fail):
         if registered['context_id']!=version['context_id'] or manifest['sha256']!=version['sha256'] or manifest.get('index_sha256')!=version['index_sha256']:
             fail(409,'backup_model_mismatch','백업과 서버의 모델 버전이 다릅니다.')
         versions.add(version['id'])
-    counts={k:{'added':0,'existing':0} for k in ('learning_runs','inspections','candidates')}
+    counts={k:{'added':0,'existing':0} for k in ('learning_runs','inspections','candidates','response_imports')}
     # Only hard-coded call-site table/column names reach these helpers.
     def immutable(table,id_,values):
         old=c.execute(f'SELECT * FROM {table} WHERE id=?',(id_,)).fetchone()
@@ -108,7 +111,15 @@ def restore(c,archive,rep,candidate,dump,fail):
         r=rep(c,id_)
         require(r['dataset_version_id'] in versions,'참조 객체의 모델 버전 정보가 누락되었습니다.')
         return r
-    for key in counts:unique(payload[key])
+    for key in counts:unique(payload.get(key,[]))
+    for imported in payload.get('response_imports',[]):
+        timestamp(imported['created_at'])
+        require(imported['document']['dataset_version_id'] in versions,'반입 응답의 모델 버전이 누락되었습니다.')
+        expected=prepare_response(c,imported['document'])|{'id':imported['id'],'created_at':imported['created_at']}
+        require(equivalent(imported,expected),'반입 응답의 원본과 정규화 결과가 일치하지 않습니다.')
+        added=immutable('response_import',imported['id'],{'id':imported['id'],'dataset_version_id':imported['document']['dataset_version_id'],
+            'document_sha256':imported['document_sha256'],'created_at':imported['created_at'],'snapshot':dump(imported)})
+        counts['response_imports']['added' if added else 'existing']+=1
     for run in payload['learning_runs']:
         timestamp(run['created_at'])
         body=LearningRequest.model_validate(run['parameters']|{'client_request_id':run['id']})
